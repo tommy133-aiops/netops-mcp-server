@@ -1,0 +1,13 @@
+# Repository Gitleaks configuration
+title = "netops-mcp-server secret scanning policy"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Exclude local virtualenvs and synthetic inventory/guardrail test fixtures"
+paths = [
+  '''^\.venv/''',
+  '''__pycache__/''',
+  '''^tests/test_guardrails\.py$''',
+]
