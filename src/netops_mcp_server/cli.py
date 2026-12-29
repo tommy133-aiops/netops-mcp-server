@@ -7,9 +7,15 @@ import sys
 from collections.abc import Sequence
 
 from netops_mcp_server import __version__
-from netops_mcp_server.diagnostics import analyze_bgp_health, audit_device_snapshot
+from netops_mcp_server.diagnostics import (
+    analyze_bgp_health,
+    audit_device_snapshot,
+    diagnose_tunnel_mtu_mss,
+)
 from netops_mcp_server.governance import ChangeGovernanceEngine
+from netops_mcp_server.guardrails import SANITIZER_BACKEND
 from netops_mcp_server.inventory import SyntheticLabInventory
+from netops_mcp_server.models import TunnelProfile
 from netops_mcp_server.server import create_mcp_server
 
 
@@ -67,6 +73,16 @@ def _run_demo() -> int:
     sys.stdout.write(
         f"[Guardrail Check 2] Safe proposal {approved.proposal_id} -> {approved.status.value} "
         f"(ticket={approved.ticket_ref}, sha256={approved.plan_sha256[:12]}...)\n"
+    )
+    mtu_res = diagnose_tunnel_mtu_mss(
+        TunnelProfile.GRE_IPSEC_TRANSPORT_GCM,
+        outer_mtu=1500,
+        nat_traversal=True,
+    )
+    sys.stdout.write(
+        f"[Pre-LLM Sanitizer] Backend={SANITIZER_BACKEND} | "
+        f"[MTU/MSS Check] GRE/IPsec Transport+NAT-T -> MTU={mtu_res.effective_mtu}, "
+        f"MSSv4={mtu_res.tcp_mss_ipv4}\n"
     )
     sys.stdout.write("=" * 78 + "\n")
     return 0

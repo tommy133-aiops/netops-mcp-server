@@ -68,7 +68,7 @@ permit tcp 10.255.10.0 0.0.0.255 any eq 22
     assert "Huawei VRP" in hw_hits[0].reason
 
 
-def test_mcp_server_registers_seven_guardrailed_tools_and_demo_runs() -> None:
+def test_mcp_server_registers_eight_guardrailed_tools_and_demo_runs() -> None:
     mcp = create_mcp_server()
     tools = asyncio.run(mcp.list_tools())
     tool_names = {t.name for t in tools}
@@ -78,6 +78,7 @@ def test_mcp_server_registers_seven_guardrailed_tools_and_demo_runs() -> None:
         "audit_device_compliance",
         "diff_cutover_snapshot",
         "check_acl_shadows",
+        "diagnose_mtu_mss",
         "propose_change_plan",
         "review_change_proposal",
     }
@@ -87,6 +88,13 @@ def test_mcp_server_registers_seven_guardrailed_tools_and_demo_runs() -> None:
     assert inv_res is not None
     bgp_res = asyncio.run(mcp.call_tool("get_bgp_health", {"device_id": "lab-core-sw01"}))
     assert bgp_res is not None
+    mtu_res = asyncio.run(
+        mcp.call_tool(
+            "diagnose_mtu_mss",
+            {"tunnel_profile": "ipsec-gcm", "outer_mtu": 1500, "nat_traversal": True},
+        )
+    )
+    assert "1436" in str(mtu_res)
     prop_res = asyncio.run(
         mcp.call_tool(
             "propose_change_plan",

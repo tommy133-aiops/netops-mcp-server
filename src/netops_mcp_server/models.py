@@ -101,6 +101,44 @@ class AclShadowFinding(BaseModel):
     reason: str
 
 
+class TunnelProfile(StrEnum):
+    """Supported enterprise encapsulation profiles for MTU/MSS diagnostics."""
+
+    IPSEC_GCM = "ipsec_gcm"
+    IPSEC_CBC_SHA256 = "ipsec_cbc_sha256"
+    GRE_IPSEC_TRANSPORT_GCM = "gre_ipsec_transport_gcm"
+    GRE_IPSEC_TUNNEL_GCM = "gre_ipsec_tunnel_gcm"
+    GRE_PLAIN = "gre_plain"
+    VXLAN = "vxlan"
+    WIREGUARD = "wireguard"
+    PPPOE = "pppoe"
+
+
+class OverheadComponent(BaseModel):
+    """Single packet-header overhead contributor in bytes."""
+
+    label: str
+    bytes: int
+
+
+class MtuMssReport(BaseModel):
+    """Deterministic tunnel overhead, effective MTU, TCP MSS, and multi-vendor CLI output."""
+
+    tunnel_profile: TunnelProfile
+    profile_name: str
+    outer_mtu: int = Field(ge=576, le=9216)
+    overhead_bytes: int
+    effective_mtu: int
+    tcp_mss_ipv4: int
+    tcp_mss_ipv6: int
+    supports_nat_t: bool
+    nat_t_applied: bool
+    outer_ipv6: bool
+    vlan_tag: bool
+    breakdown: list[OverheadComponent]
+    cli_snippets: dict[str, str]
+
+
 class PolicyViolation(BaseModel):
     """Blocked command caught by the deterministic policy engine."""
 

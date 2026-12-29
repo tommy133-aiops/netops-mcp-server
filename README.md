@@ -8,8 +8,8 @@
 
 Enterprise Network AIOps fails when LLM agents are handed raw credentials or direct SSH write access. `netops-mcp-server` implements the **Guardrailed Agentic NetOps** pattern:
 
-- **Strict Read-Only Diagnostics**: 5 deterministic multi-vendor tools (`list_inventory`, `get_bgp_health`, `audit_device_compliance`, `diff_cutover_snapshot`, `check_acl_shadows`) with zero LLM hallucination.
-- **Pre-LLM Zero-Leak Boundary**: Automatically strips Cisco, Huawei, Juniper, Palo Alto, and FortiGate credentials before any payload reaches the LLM context (integrates natively with [`zero-leak-netaudit`](https://github.com/tommy133-aiops/zero-leak-netaudit)).
+- **Strict Read-Only Diagnostics**: 6 deterministic multi-vendor tools (`list_inventory`, `get_bgp_health`, `audit_device_compliance`, `diff_cutover_snapshot`, `check_acl_shadows`, `diagnose_mtu_mss`) with zero LLM hallucination.
+- **Pre-LLM Zero-Leak Boundary**: Powered directly by [`zero-leak-netaudit@v0.2.0`](https://github.com/tommy133-aiops/zero-leak-netaudit) to strip Cisco, Huawei, Juniper, Palo Alto, FortiGate, and F5 credentials before any payload reaches the LLM context.
 - **Deterministic CLI Policy Gate + HITL CAB Workflow**: Hard-blocks destructive multi-vendor commands (`reload`, `write erase`, `reset saved-configuration`, `request system zeroize`, `execute factoryreset`, `clear bgp *`, `debug all`), requires rollback commands, enforces human CAB approval (`CHG-YYYY-NNNN`) under a thread-safe concurrency lock, and records an append-only audit trail.
 
 ---
@@ -89,6 +89,7 @@ docker run --rm netops-mcp-server
 | `audit_device_compliance` | Read-Only | Deterministic CIS/Zero-Trust audit with Pre-LLM secret redaction |
 | `diff_cutover_snapshot` | Read-Only | Pre/Post cutover drift diff stripping volatile uptime timers |
 | `check_acl_shadows` | Read-Only | Detect shadowed ACL rules & Cisco vs Huawei implicit-deny hazards |
+| `diagnose_mtu_mss` | Read-Only | Compute RFC-accurate tunnel overhead, effective MTU, TCP MSS & 6-vendor CLI |
 | `propose_change_plan` | CAB Gate | Run `POL-001..POL-007` checks and emit SHA-256 CAB proposal (no push) |
 | `review_change_proposal` | HITL CAB | Thread-safe human CAB approve/reject with `CHG-YYYY-NNNN` enforcement |
 
