@@ -10,11 +10,12 @@ from netops_mcp_server.diagnostics import (
     analyze_acl_shadows,
     analyze_bgp_health,
     audit_device_snapshot,
+    diagnose_tunnel_mtu_mss,
     diff_cutover_snapshots,
 )
 from netops_mcp_server.governance import ChangeGovernanceEngine
 from netops_mcp_server.inventory import SyntheticLabInventory
-from netops_mcp_server.models import Vendor
+from netops_mcp_server.models import TunnelProfile, Vendor
 
 
 def create_mcp_server(
@@ -62,6 +63,25 @@ def create_mcp_server(
         """Detect shadowed ACL rules and cross-vendor implicit-deny hazards."""
         resolved_vendor = Vendor(vendor.lower())
         return [item.model_dump() for item in analyze_acl_shadows(acl_text, resolved_vendor)]
+
+    @mcp.tool()
+    def diagnose_mtu_mss(
+        tunnel_profile: str,
+        outer_mtu: int = 1500,
+        nat_traversal: bool = False,
+        outer_ipv6: bool = False,
+        vlan_tag: bool = False,
+    ) -> dict[str, Any]:
+        """Compute deterministic tunnel overhead, effective MTU, TCP MSS, and 6-vendor CLI."""
+        normalized = tunnel_profile.strip().lower().replace("-", "_")
+        profile = TunnelProfile(normalized)
+        return diagnose_tunnel_mtu_mss(
+            profile,
+            outer_mtu=outer_mtu,
+            nat_traversal=nat_traversal,
+            outer_ipv6=outer_ipv6,
+            vlan_tag=vlan_tag,
+        ).model_dump()
 
     @mcp.tool()
     def propose_change_plan(

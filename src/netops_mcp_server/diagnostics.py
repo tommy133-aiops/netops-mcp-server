@@ -14,6 +14,9 @@ from netops_mcp_server.models import (
     ComplianceFinding,
     CutoverDiffReport,
     DeviceComplianceReport,
+    MtuMssReport,
+    OverheadComponent,
+    TunnelProfile,
     Vendor,
 )
 
@@ -261,3 +264,127 @@ def analyze_acl_shadows(acl_text: str, vendor: Vendor) -> list[AclShadowFinding]
             )
 
     return findings
+
+
+def diagnose_tunnel_mtu_mss(
+    tunnel_profile: TunnelProfile,
+    *,
+    outer_mtu: int = 1500,
+    nat_traversal: bool = False,
+    outer_ipv6: bool = False,
+    vlan_tag: bool = False,
+) -> MtuMssReport:
+    """Compute RFC-accurate tunnel overhead, effective MTU, TCP MSS, and 6-vendor CLI."""
+    if outer_mtu < 576 or outer_mtu > 9216:
+        raise ValueError(f"outer_mtu must be between 576 and 9216 bytes, got {outer_mtu}.")
+
+    outer_ip = 40 if outer_ipv6 else 20
+    supports_nat_t = tunnel_profile in {
+        TunnelProfile.IPSEC_GCM,
+        TunnelProfile.IPSEC_CBC_SHA256,
+        TunnelProfile.GRE_IPSEC_TRANSPORT_GCM,
+        TunnelProfile.GRE_IPSEC_TUNNEL_GCM,
+    }
+    nat_t_bytes = 8 if (supports_nat_t and nat_traversal) else 0
+    dot1q_bytes = 4 if vlan_tag else 0
+
+    breakdown: list[OverheadComponent] = []
+    if dot1q_bytes:
+        breakdown.append(OverheadComponent(label="802.1Q Tag (L2 1518B Cap)", bytes=dot1q_bytes))
+
+    outer_label = "Outer IPv6" if outer_ipv6 else "Outer IPv4"
+
+    if tunnel_profile == TunnelProfile.IPSEC_GCM:
+        profile_name = "IPsec ESP Tunnel (AES-256-GCM, RFC 4106)"
+        breakdown.append(OverheadComponent(label=outer_label, bytes=outer_ip))
+        if nat_t_bytes:
+            breakdown.append(OverheadComponent(label="UDP NAT-T (4500)", bytes=nat_t_bytes))
+        breakdown.append(OverheadComponent(label="ESP Header + IV (8+8)", bytes=16))
+        breakdown.append(OverheadComponent(label="ESP ICV + Pad/Trailer (16+4)", bytes=20))
+    elif tunnel_profile == TunnelProfile.IPSEC_CBC_SHA256:
+        profile_name = "IPsec ESP Tunnel (AES-256-CBC + HMAC-SHA256)"
+        breakdown.append(OverheadComponent(label=outer_label, bytes=outer_ip))
+        if nat_t_bytes:
+            breakdown.append(OverheadComponent(label="UDP NAT-T (4500)", bytes=nat_t_bytes))
+        breakdown.append(OverheadComponent(label="ESP Header + IV (8+16)", bytes=24))
+        breakdown.append(OverheadComponent(label="HMAC-SHA256 + Max Pad/Trailer (16+17)", bytes=33))
+    elif tunnel_profile == TunnelProfile.GRE_IPSEC_TRANSPORT_GCM:
+        profile_name = "GRE over IPsec Transport Mode (AES-GCM)"
+        breakdown.append(OverheadComponent(label=outer_label, bytes=outer_ip))
+        if nat_t_bytes:
+            breakdown.append(OverheadComponent(label="UDP NAT-T (4500)", bytes=nat_t_bytes))
+        breakdown.append(OverheadComponent(label="GRE Header", bytes=4))
+        breakdown.append(OverheadComponent(label="ESP AES-GCM Overhead (16+20)", bytes=36))
+    elif tunnel_profile == TunnelProfile.GRE_IPSEC_TUNNEL_GCM:
+        profile_name = "GRE over IPsec Tunnel Mode (AES-GCM)"
+        breakdown.append(OverheadComponent(label=outer_label, bytes=outer_ip))
+        if nat_t_bytes:
+            breakdown.append(OverheadComponent(label="UDP NAT-T (4500)", bytes=nat_t_bytes))
+        breakdown.append(OverheadComponent(label="Inner GRE Delivery IP + GRE (20+4)", bytes=24))
+        breakdown.append(OverheadComponent(label="ESP AES-GCM Overhead (16+20)", bytes=36))
+    elif tunnel_profile == TunnelProfile.GRE_PLAIN:
+        profile_name = "GRE Tunnel (Plain)"
+        breakdown.append(OverheadComponent(label=outer_label, bytes=outer_ip))
+        breakdown.append(OverheadComponent(label="GRE Header", bytes=4))
+    elif tunnel_profile == TunnelProfile.VXLAN:
+        profile_name = "VXLAN EVPN Overlay"
+        breakdown.append(OverheadComponent(label=outer_label, bytes=outer_ip))
+        breakdown.append(OverheadComponent(label="UDP + VXLAN (8+8)", bytes=16))
+        breakdown.append(OverheadComponent(label="Inner Ethernet Frame", bytes=14))
+    elif tunnel_profile == TunnelProfile.WIREGUARD:
+        profile_name = "WireGuard VPN"
+        breakdown.append(OverheadComponent(label=outer_label, bytes=outer_ip))
+        breakdown.append(OverheadComponent(label="UDP + WireGuard (8+32)", bytes=40))
+    else:
+        profile_name = "PPPoE WAN Access"
+        breakdown.append(OverheadComponent(label="PPPoE + PPP (6+2)", bytes=8))
+
+    overhead_bytes = sum(item.bytes for item in breakdown)
+    effective_mtu = max(576, outer_mtu - overhead_bytes)
+    tcp_mss_ipv4 = max(536, effective_mtu - 40)
+    tcp_mss_ipv6 = max(536, effective_mtu - 60)
+
+    cli_snippets = {
+        "cisco": (f"interface Tunnel0\n ip mtu {effective_mtu}\n ip tcp adjust-mss {tcp_mss_ipv4}"),
+        "huawei": (f"interface Tunnel0/0/0\n mtu {effective_mtu}\n tcp adjust-mss {tcp_mss_ipv4}"),
+        "juniper": (
+            f"set interfaces st0 unit 0 family inet mtu {effective_mtu}\n"
+            f"set security flow tcp-mss ipsec-vpn mss {tcp_mss_ipv4}"
+        ),
+        # PAN-OS computes MSS = Interface_MTU - ipv4-mss-adjustment; use 40 to avoid double-clamping
+        "paloalto": (
+            f"set network interface tunnel units tunnel.1 mtu {effective_mtu}\n"
+            "set network interface tunnel units tunnel.1 adjust-tcp-mss enable yes\n"
+            "set network interface tunnel units tunnel.1 adjust-tcp-mss ipv4-mss-adjustment 40"
+        ),
+        "fortigate": (
+            "config system interface\n"
+            '  edit "vpn-tunnel"\n'
+            "    set mtu-override enable\n"
+            f"    set mtu {effective_mtu}\n"
+            f"    set tcp-mss {tcp_mss_ipv4}\n"
+            "  next\n"
+            "end"
+        ),
+        "f5": (
+            f"tmsh create ltm profile tcp tcp_tunnel_clamped "
+            f"defaults-from tcp-wan-optimized proxy-mss enabled\n"
+            f"tmsh modify net tunnels tunnel tun_edge mtu {effective_mtu}"
+        ),
+    }
+
+    return MtuMssReport(
+        tunnel_profile=tunnel_profile,
+        profile_name=profile_name,
+        outer_mtu=outer_mtu,
+        overhead_bytes=overhead_bytes,
+        effective_mtu=effective_mtu,
+        tcp_mss_ipv4=tcp_mss_ipv4,
+        tcp_mss_ipv6=tcp_mss_ipv6,
+        supports_nat_t=supports_nat_t,
+        nat_t_applied=nat_t_bytes > 0,
+        outer_ipv6=outer_ipv6,
+        vlan_tag=vlan_tag,
+        breakdown=breakdown,
+        cli_snippets=cli_snippets,
+    )

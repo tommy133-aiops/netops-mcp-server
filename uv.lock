@@ -751,6 +751,7 @@ source = { editable = "." }
 dependencies = [
     { name = "mcp" },
     { name = "pydantic" },
+    { name = "zero-leak-netaudit" },
 ]
 
 [package.dev-dependencies]
@@ -765,6 +766,7 @@ dev = [
 requires-dist = [
     { name = "mcp", specifier = ">=2.0.0" },
     { name = "pydantic", specifier = ">=2.7.0" },
+    { name = "zero-leak-netaudit", url = "https://github.com/tommy133-aiops/zero-leak-netaudit/archive/refs/tags/v0.2.0.tar.gz" },
 ]
 
 [package.metadata.requires-dev]
@@ -1427,3 +1429,15 @@ sdist = { url = "https://files.pythonhosted.org/packages/2c/8f/89bff6f7703a2663a
 wheels = [
     { url = "https://files.pythonhosted.org/packages/0c/91/6f86d2781c752382f77f9b7f1dbbbaafd5172e9cc7b36a9804f99a0d9007/uvicorn-0.58.0-py3-none-any.whl", hash = "sha256:438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e", size = 89603, upload-time = "2026-12-16T10:15:26.102Z" },
 ]
+
+[[package]]
+name = "zero-leak-netaudit"
+version = "0.2.0"
+source = { url = "https://github.com/tommy133-aiops/zero-leak-netaudit/archive/refs/tags/v0.2.0.tar.gz" }
+dependencies = [
+    { name = "pydantic" },
+]
+sdist = { hash = "sha256:987194fd1d80bcb0a9684abca7604bda6f6695a2964adebe441461f20a8a4e5a" }
+
+[package.metadata]
+requires-dist = [{ name = "pydantic", specifier = ">=2.7.0" }]
