@@ -28,7 +28,7 @@ def create_mcp_server(
 
     mcp = MCPServer(
         name="netops-mcp-server",
-        version="0.1.0",
+        version="0.2.0",
         instructions=(
             "Enterprise Network AIOps MCP Server. All diagnostic tools are strictly Read-Only "
             "and pre-sanitized. Configuration changes are NEVER pushed directly; they must pass "

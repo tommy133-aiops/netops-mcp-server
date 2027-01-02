@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "netops-mcp-server"
-version = "0.1.0"
+version = "0.2.0"
 description = "Read-Only First, CAB-guardrailed Model Context Protocol (MCP) server for deterministic multi-vendor Network AIOps."
 readme = "README.md"
 license = { file = "LICENSE" }
