@@ -46,6 +46,7 @@ Design decisions are documented in [`docs/ADR/`](docs/ADR/):
 - [ADR-001: Read-Only First & Human-in-the-Loop CAB Gate](docs/ADR/ADR-001-read-only-first-and-hitl-cab-gate.md)
 - [ADR-002: Deterministic Policy Guardrails Outside LLM Prompt Instructions](docs/ADR/ADR-002-deterministic-policy-outside-llm.md)
 - [ADR-003: Zero-Hardware Multi-Vendor Replay Inventory](docs/ADR/ADR-003-zero-hardware-replay-inventory.md)
+- [ADR-004: Immutable Cross-Repo Pre-LLM Sanitizer Dependency & Deterministic MTU/MSS Engine](docs/ADR/ADR-004-cross-repo-sanitizer-and-mtu-diagnostics.md)
 
 ---
 
